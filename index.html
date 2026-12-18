@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#16a34a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Akbar Spending Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+    line-height: 1.5;
+  }
+  .container { max-width: 560px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; text-align: center; }
+  .subtitle { text-align: center; color: #64748b; margin: 0 0 16px; font-size: 14px; }
+
+  .card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Balance */
+  .balance-card { background: #16a34a; color: #ffffff; text-align: center; }
+  .balance-card .label { font-size: 14px; opacity: 0.9; }
+  .balance-card .amount { font-size: 36px; font-weight: 800; margin: 4px 0; word-break: break-word; }
+  .balance-card .starting { font-size: 13px; opacity: 0.9; }
+  .balance-card button {
+    margin-top: 10px; background: rgba(255,255,255,0.2); color: #fff;
+    border: 1px solid rgba(255,255,255,0.6); border-radius: 999px;
+    padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  .edit-balance { margin-top: 12px; display: none; }
+  .edit-balance input { width: 100%; }
+
+  /* Setup */
+  #setupCard { border: 2px solid #16a34a; }
+  #setupCard h2 { margin-top: 0; font-size: 18px; }
+
+  /* Form */
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  input, select {
+    width: 100%; padding: 12px; font-size: 16px;
+    border: 1px solid #cbd5e1; border-radius: 10px; background: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid #16a34a; border-color: #16a34a; }
+
+  .toggle { display: flex; gap: 8px; }
+  .toggle button {
+    flex: 1; padding: 12px; font-size: 16px; font-weight: 700;
+    border-radius: 10px; border: 2px solid #cbd5e1; background: #f8fafc;
+    color: #334155; cursor: pointer;
+  }
+  .toggle button.active-spend { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+  .toggle button.active-add { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+
+  .submit {
+    width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; font-weight: 700;
+    border: none; border-radius: 12px; color: #fff; background: #dc2626; cursor: pointer;
+  }
+  .submit.add-mode { background: #16a34a; }
+  .hint { font-size: 13px; color: #64748b; margin-top: 8px; }
+  .export-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .export-btn {
+    flex: 1; min-width: 140px; padding: 12px; font-size: 15px; font-weight: 700;
+    border-radius: 10px; border: 2px solid #16a34a; background: #dcfce7;
+    color: #15803d; cursor: pointer;
+  }
+  .export-btn.secondary { border-color: #cbd5e1; background: #f8fafc; color: #334155; }
+
+  /* Weekly summary */
+  .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .week-nav button {
+    padding: 8px 14px; font-size: 18px; border-radius: 10px;
+    border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer;
+  }
+  .week-nav .week-label { font-weight: 700; text-align: center; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 8px 4px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  td:last-child, th:last-child { text-align: right; }
+  tr.biggest td { background: #fef9c3; font-weight: 700; }
+  .totals { margin-top: 12px; font-size: 15px; }
+  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .totals .spent { color: #dc2626; font-weight: 700; }
+  .totals .added { color: #16a34a; font-weight: 700; }
+  .empty { color: #64748b; font-size: 14px; }
+
+  /* Transactions */
+  .tx { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+  .tx:last-child { border-bottom: none; }
+  .tx .left { min-width: 0; }
+  .tx .cat { font-weight: 700; }
+  .tx .meta { font-size: 13px; color: #64748b; }
+  .tx .note { font-size: 14px; color: #334155; word-break: break-word; }
+  .tx .right { text-align: right; flex-shrink: 0; }
+  .tx .amt-spend { color: #dc2626; font-weight: 700; }
+  .tx .amt-add { color: #16a34a; font-weight: 700; }
+  .tx .after { font-size: 12px; color: #64748b; }
+  .tx .delete {
+    margin-top: 4px; background: none; border: none; color: #94a3b8;
+    font-size: 13px; cursor: pointer; padding: 2px 0; text-decoration: underline;
+  }
+  .tx .delete:hover { color: #dc2626; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>💰 Akbar Spending Tracker</h1>
+  <p class="subtitle">Simple tracker — your data stays on your phone.</p>
+
+  <!-- First-time setup -->
+  <div class="card" id="setupCard" style="display:none;">
+    <h2>Welcome! Let's set it up</h2>
+    <p>How much money do you have right now? Enter your starting balance.</p>
+    <label for="startingBalance">Starting balance (Rp)</label>
+    <input type="number" id="startingBalance" min="0" step="1" inputmode="numeric" placeholder="Example: 500000">
+    <button class="submit add-mode" id="saveStartingBtn" type="button">Save starting balance</button>
+    <p class="hint">You can change this later with the Edit button under your balance. Spending will be subtracted from it, and money you add will be added to it.</p>
+  </div>
+
+  <!-- Main app (hidden until setup is done) -->
+  <div id="app" style="display:none;">
+
+    <div class="card balance-card">
+      <div class="label">Current balance</div>
+      <div class="amount" id="currentBalance">Rp 0</div>
+      <div class="starting" id="startingBalanceText"></div>
+      <button type="button" id="editBalanceBtn">Edit starting balance</button>
+      <div class="edit-balance" id="editBalanceBox">
+        <label for="editBalanceInput" style="color:#fff; text-align:left;">New starting balance (Rp)</label>
+        <input type="number" id="editBalanceInput" min="0" step="1" inputmode="numeric">
+        <button type="button" id="saveEditBalanceBtn" style="width:100%;">Save</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Add an entry</h2>
+      <div class="toggle">
+        <button type="button" id="spendBtn" class="active-spend">💸 Spend</button>
+        <button type="button" id="addBtn">💵 Add money</button>
+      </div>
+
+      <form id="entryForm">
+        <label for="amount">Amount (Rp)</label>
+        <input type="number" id="amount" min="1" step="1" inputmode="numeric" placeholder="Example: 25000" required>
+
+        <label for="category">Category</label>
+        <select id="category"></select>
+
+        <label for="note">Note (optional)</label>
+        <input type="text" id="note" maxlength="100" placeholder="Example: Lunch with friends">
+
+        <label for="date">Date</label>
+        <input type="date" id="date" required>
+        <p class="hint" id="dateHint">Filled in automatically with today's date — change it only if this was on another day.</p>
+
+        <button class="submit" id="submitBtn" type="submit">Add spending</button>
+      </form>
+      <p class="hint" id="formHint">Spending will be subtracted from your balance.</p>
+    </div>
+
+    <div class="card">
+      <h2>Weekly summary</h2>
+      <div class="week-nav">
+        <button type="button" id="prevWeekBtn" aria-label="Previous week">&lt;</button>
+        <div class="week-label" id="weekLabel"></div>
+        <button type="button" id="nextWeekBtn" aria-label="Next week">&gt;</button>
+      </div>
+      <div id="weeklyContent"></div>
+    </div>
+
+    <div class="card">
+      <h2>Download your data</h2>
+      <p class="empty">Get a copy of everything — useful for checking in Excel or keeping a backup.</p>
+      <div class="export-row">
+        <button type="button" class="export-btn" id="exportXlsxBtn">📊 Download Excel (.xlsx)</button>
+        <button type="button" class="export-btn secondary" id="exportTxtBtn">📄 Download summary (.txt)</button>
+      </div>
+      <p class="hint">Excel has all transactions with the balance after each one, plus this week's totals by category. The .txt file is a plain-text overview of the same thing.</p>
+    </div>
+
+    <div class="card">
+      <h2>All transactions</h2>
+      <div id="txList"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'akbar-spending-tracker-v1';
+
+  var SPEND_CATEGORIES = ['Food & Drink', 'Transport', 'Shopping', 'Entertainment', 'Bills', 'Health', 'Other'];
+  var ADD_CATEGORIES = ['Transfer', 'Allowance', 'Other'];
+
+  var state = load();
+  var mode = 'spend'; // 'spend' or 'add'
+  var weekOffset = 0; // 0 = current week, -1 = last week, +1 = next week
+
+  // ----- Elements -----
+  var setupCard = document.getElementById('setupCard');
+  var app = document.getElementById('app');
+  var startingBalanceInput = document.getElementById('startingBalance');
+  var saveStartingBtn = document.getElementById('saveStartingBtn');
+  var currentBalanceEl = document.getElementById('currentBalance');
+  var startingBalanceTextEl = document.getElementById('startingBalanceText');
+  var editBalanceBtn = document.getElementById('editBalanceBtn');
+  var editBalanceBox = document.getElementById('editBalanceBox');
+  var editBalanceInput = document.getElementById('editBalanceInput');
+  var saveEditBalanceBtn = document.getElementById('saveEditBalanceBtn');
+  var spendBtn = document.getElementById('spendBtn');
+  var addBtn = document.getElementById('addBtn');
+  var entryForm = document.getElementById('entryForm');
+  var amountInput = document.getElementById('amount');
+  var categorySelect = document.getElementById('category');
+  var noteInput = document.getElementById('note');
+  var dateInput = document.getElementById('date');
+  var submitBtn = document.getElementById('submitBtn');
+  var formHint = document.getElementById('formHint');
+  var prevWeekBtn = document.getElementById('prevWeekBtn');
+  var nextWeekBtn = document.getElementById('nextWeekBtn');
+  var weekLabelEl = document.getElementById('weekLabel');
+  var weeklyContent = document.getElementById('weeklyContent');
+  var txList = document.getElementById('txList');
+  var dateHint = document.getElementById('dateHint');
+  var exportXlsxBtn = document.getElementById('exportXlsxBtn');
+  var exportTxtBtn = document.getElementById('exportTxtBtn');
+  var dateTouched = false; // true only if Akbar deliberately changes the date
+
+  // ----- Storage -----
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { startingBalance: null, transactions: [] };
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { startingBalance: null, transactions: [] };
+      return {
+        startingBalance: typeof parsed.startingBalance === 'number' ? parsed.startingBalance : null,
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+      };
+    } catch (e) {
+      return { startingBalance: null, transactions: [] };
+    }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  // ----- Formatting & dates -----
+  function fmt(n) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+  }
+
+  function parseDate(str) {
+    // Parse YYYY-MM-DD as a local date (avoid UTC shift)
+    var parts = str.split('-');
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
+  function toDateString(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function todayString() {
+    return toDateString(new Date());
+  }
+
+  function displayDate(str) {
+    var d = parseDate(str);
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function mondayOfWeek(offsetWeeks) {
+    var now = new Date();
+    now.setHours(0, 0, 0, 0);
+    // JS: Sunday = 0, Monday = 1 ... Saturday = 6
+    var day = now.getDay();
+    var daysSinceMonday = (day + 6) % 7;
+    var monday = new Date(now);
+    monday.setDate(now.getDate() - daysSinceMonday + offsetWeeks * 7);
+    return monday;
+  }
+
+  // ----- Balance -----
+  function currentBalance() {
+    var balance = state.startingBalance || 0;
+    state.transactions.forEach(function (tx) {
+      balance += tx.type === 'add' ? tx.amount : -tx.amount;
+    });
+    return balance;
+  }
+
+  // Running balance AFTER each entry, in chronological order.
+  // Returns a map: transaction id -> balance after that transaction.
+  function balanceAfterMap() {
+    var ordered = state.transactions.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    var balance = state.startingBalance || 0;
+    var map = {};
+    ordered.forEach(function (tx) {
+      balance += tx.type === 'add' ? tx.amount : -tx.amount;
+      map[tx.id] = balance;
+    });
+    return map;
+  }
+
+  // ----- Rendering -----
+  function renderBalance() {
+    currentBalanceEl.textContent = fmt(currentBalance());
+    startingBalanceTextEl.textContent = 'Starting balance: ' + fmt(state.startingBalance || 0);
+  }
+
+  function renderWeekly() {
+    var monday = mondayOfWeek(weekOffset);
+    var sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    var label = displayDate(toDateString(monday)) + ' – ' + displayDate(toDateString(sunday));
+    if (weekOffset === 0) label += ' (this week)';
+    weekLabelEl.textContent = label;
+
+    var startStr = toDateString(monday);
+    var endStr = toDateString(sunday);
+
+    var inWeek = state.transactions.filter(function (tx) {
+      return tx.date >= startStr && tx.date <= endStr;
+    });
+
+    var spentByCategory = {};
+    var totalSpent = 0;
+    var totalAdded = 0;
+
+    inWeek.forEach(function (tx) {
+      if (tx.type === 'spend') {
+        totalSpent += tx.amount;
+        spentByCategory[tx.category] = (spentByCategory[tx.category] || 0) + tx.amount;
+      } else {
+        totalAdded += tx.amount;
+      }
+    });
+
+    var categories = Object.keys(spentByCategory).sort(function (a, b) {
+      return spentByCategory[b] - spentByCategory[a];
+    });
+    var biggest = categories.length ? categories[0] : null;
+
+    if (!inWeek.length) {
+      weeklyContent.innerHTML = '<p class="empty">No spending or money added this week yet.</p>' +
+        '<div class="totals">' +
+        '<div><span>Total spent</span><span class="spent">' + fmt(0) + '</span></div>' +
+        '<div><span>Total added</span><span class="added">' + fmt(0) + '</span></div>' +
+        '</div>';
+      return;
+    }
+
+    var html = '';
+    if (categories.length) {
+      html += '<table><tr><th>Category</th><th>Total spent</th></tr>';
+      categories.forEach(function (cat) {
+        var cls = cat === biggest ? ' class="biggest"' : '';
+        var star = cat === biggest ? ' ⭐ biggest' : '';
+        html += '<tr' + cls + '><td>' + escapeHtml(cat) + star + '</td><td>' + fmt(spentByCategory[cat]) + '</td></tr>';
+      });
+      html += '</table>';
+    } else {
+      html += '<p class="empty">No spending this week — only money added.</p>';
+    }
+
+    html += '<div class="totals">' +
+      '<div><span>Total spent this week</span><span class="spent">− ' + fmt(totalSpent) + '</span></div>' +
+      '<div><span>Total added this week</span><span class="added">+ ' + fmt(totalAdded) + '</span></div>' +
+      '</div>';
+
+    weeklyContent.innerHTML = html;
+  }
+
+  function renderTransactions() {
+    if (!state.transactions.length) {
+      txList.innerHTML = '<p class="empty">No transactions yet. Add your first spending or money above.</p>';
+      return;
+    }
+
+    var afterMap = balanceAfterMap();
+    var sorted = state.transactions.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1; // newest date first
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+
+    var html = '';
+    sorted.forEach(function (tx) {
+      var isAdd = tx.type === 'add';
+      var sign = isAdd ? '+ ' : '− ';
+      var amtClass = isAdd ? 'amt-add' : 'amt-spend';
+      html += '<div class="tx">' +
+        '<div class="left">' +
+        '<div class="cat">' + escapeHtml(tx.category) + '</div>' +
+        '<div class="meta">' + displayDate(tx.date) + '</div>' +
+        (tx.note ? '<div class="note">' + escapeHtml(tx.note) + '</div>' : '') +
+        '</div>' +
+        '<div class="right">' +
+        '<div class="' + amtClass + '">' + sign + fmt(tx.amount) + '</div>' +
+        '<div class="after">Balance: ' + fmt(afterMap[tx.id]) + '</div>' +
+        '<button type="button" class="delete" data-id="' + tx.id + '">Delete</button>' +
+        '</div>' +
+        '</div>';
+    });
+    txList.innerHTML = html;
+
+    // Wire up delete buttons
+    var buttons = txList.querySelectorAll('.delete');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        if (!window.confirm('Delete this transaction? This cannot be undone.')) return;
+        state.transactions = state.transactions.filter(function (tx) { return String(tx.id) !== String(id); });
+        save();
+        renderAll();
+      });
+    });
+  }
+
+  function renderAll() {
+    renderBalance();
+    renderWeekly();
+    renderTransactions();
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeXml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function sortedChronological() {
+    return state.transactions.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+  }
+
+  function weeklyTotalsFor(offsetWeeks) {
+    var monday = mondayOfWeek(offsetWeeks);
+    var sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    var startStr = toDateString(monday);
+    var endStr = toDateString(sunday);
+    var spentByCategory = {};
+    var totalSpent = 0;
+    var totalAdded = 0;
+    state.transactions.forEach(function (tx) {
+      if (tx.date < startStr || tx.date > endStr) return;
+      if (tx.type === 'spend') {
+        totalSpent += tx.amount;
+        spentByCategory[tx.category] = (spentByCategory[tx.category] || 0) + tx.amount;
+      } else {
+        totalAdded += tx.amount;
+      }
+    });
+    var categories = Object.keys(spentByCategory).sort(function (a, b) {
+      return spentByCategory[b] - spentByCategory[a];
+    });
+    return {
+      label: displayDate(startStr) + ' – ' + displayDate(endStr),
+      spentByCategory: spentByCategory,
+      categories: categories,
+      totalSpent: totalSpent,
+      totalAdded: totalAdded,
+      biggest: categories.length ? categories[0] : null
+    };
+  }
+
+  function exportTxt() {
+    var week = weeklyTotalsFor(0);
+    var afterMap = balanceAfterMap();
+    var lines = [];
+    lines.push('Akbar Spending Tracker');
+    lines.push('Generated: ' + new Date().toLocaleString('en-GB'));
+    lines.push('');
+    lines.push('Starting balance: ' + fmt(state.startingBalance || 0));
+    lines.push('Current balance: ' + fmt(currentBalance()));
+    lines.push('');
+    lines.push('This week (' + week.label + ')');
+    if (week.categories.length) {
+      week.categories.forEach(function (cat) {
+        var star = cat === week.biggest ? '  <-- biggest' : '';
+        lines.push('  ' + cat + ': ' + fmt(week.spentByCategory[cat]) + star);
+      });
+    } else {
+      lines.push('  No spending this week.');
+    }
+    lines.push('  Total spent: ' + fmt(week.totalSpent));
+    lines.push('  Total added: ' + fmt(week.totalAdded));
+    lines.push('');
+    lines.push('All transactions (oldest to newest)');
+    if (!state.transactions.length) {
+      lines.push('  No transactions yet.');
+    } else {
+      sortedChronological().forEach(function (tx) {
+        var sign = tx.type === 'add' ? '+' : '-';
+        lines.push('  ' + displayDate(tx.date) + ' | ' +
+          (tx.type === 'add' ? 'Add money' : 'Spend') + ' | ' +
+          tx.category + (tx.note ? ' | ' + tx.note : '') + ' | ' +
+          sign + fmt(tx.amount) + ' | Balance: ' + fmt(afterMap[tx.id]));
+      });
+    }
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  // --- Minimal .xlsx writer (no library, works offline) ---
+  // An .xlsx file is a zip of XML files. We build it with stored
+  // (uncompressed) zip entries, so no compression library is needed.
+  var CRC_TABLE = null;
+  function crc32(buf) {
+    if (!CRC_TABLE) {
+      CRC_TABLE = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        CRC_TABLE[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function createZip(files) {
+    var enc = new TextEncoder();
+    var localParts = [];
+    var centralParts = [];
+    var offset = 0;
+    files.forEach(function (f) {
+      var nameBytes = enc.encode(f.name);
+      var data = f.data;
+      var crc = crc32(data);
+      var local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(6, 0, true);
+      local.setUint16(8, 0, true);
+      local.setUint16(10, 0, true);
+      local.setUint16(12, 0x21, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, data.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, nameBytes.length, true);
+      local.setUint16(28, 0, true);
+      localParts.push(local.buffer, nameBytes.buffer, data.buffer);
+      var central = new DataView(new ArrayBuffer(46));
+      central.setUint32(0, 0x02014b50, true);
+      central.setUint16(4, 20, true);
+      central.setUint16(6, 20, true);
+      central.setUint16(8, 0, true);
+      central.setUint16(10, 0, true);
+      central.setUint16(12, 0, true);
+      central.setUint16(14, 0x21, true);
+      central.setUint32(16, crc, true);
+      central.setUint32(20, data.length, true);
+      central.setUint32(24, data.length, true);
+      central.setUint16(28, nameBytes.length, true);
+      central.setUint16(30, 0, true);
+      central.setUint16(32, 0, true);
+      central.setUint16(34, 0, true);
+      central.setUint16(36, 0, true);
+      central.setUint32(38, 0, true);
+      central.setUint32(42, offset, true);
+      centralParts.push(central.buffer, nameBytes.buffer);
+      offset += 30 + nameBytes.length + data.length;
+    });
+    var centralSize = centralParts.reduce(function (s, p) { return s + p.byteLength; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(4, 0, true);
+    end.setUint16(6, 0, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    end.setUint16(20, 0, true);
+    return new Blob(localParts.concat(centralParts, [end.buffer]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+
+  function colLetter(n) {
+    var s = '';
+    while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+
+  function buildXlsxBlob() {
+    var week = weeklyTotalsFor(0);
+    var afterMap = balanceAfterMap();
+    // Each row: array of {t:'s'|'n', v: value, bold: true/false}
+    var rows = [];
+    rows.push([{ t: 's', v: 'Akbar Spending Tracker', bold: true }]);
+    rows.push([{ t: 's', v: 'Starting balance (Rp)' }, { t: 'n', v: state.startingBalance || 0 }]);
+    rows.push([{ t: 's', v: 'Current balance (Rp)' }, { t: 'n', v: currentBalance() }]);
+    rows.push([]);
+    rows.push([
+      { t: 's', v: 'Date', bold: true }, { t: 's', v: 'Type', bold: true },
+      { t: 's', v: 'Category', bold: true }, { t: 's', v: 'Note', bold: true },
+      { t: 's', v: 'Amount (Rp)', bold: true }, { t: 's', v: 'Balance after (Rp)', bold: true }
+    ]);
+    sortedChronological().forEach(function (tx) {
+      rows.push([
+        { t: 's', v: tx.date },
+        { t: 's', v: tx.type === 'add' ? 'Add money' : 'Spend' },
+        { t: 's', v: tx.category },
+        { t: 's', v: tx.note || '' },
+        { t: 'n', v: tx.type === 'add' ? tx.amount : -tx.amount },
+        { t: 'n', v: afterMap[tx.id] }
+      ]);
+    });
+    rows.push([]);
+    rows.push([{ t: 's', v: 'Weekly summary — this week (' + week.label + ')', bold: true }]);
+    rows.push([{ t: 's', v: 'Category', bold: true }, { t: 's', v: 'Total spent (Rp)', bold: true }]);
+    week.categories.forEach(function (cat) {
+      rows.push([{ t: 's', v: cat }, { t: 'n', v: week.spentByCategory[cat] }]);
+    });
+    rows.push([{ t: 's', v: 'Total spent this week (Rp)' }, { t: 'n', v: week.totalSpent }]);
+    rows.push([{ t: 's', v: 'Total added this week (Rp)' }, { t: 'n', v: week.totalAdded }]);
+    rows.push([{ t: 's', v: 'Biggest spending category' }, { t: 's', v: week.biggest || '-' }]);
+
+    var sheetRows = rows.map(function (row, ri) {
+      var cells = row.map(function (cell, ci) {
+        var ref = colLetter(ci + 1) + (ri + 1);
+        if (cell.t === 'n') return '<c r="' + ref + '"><v>' + cell.v + '</v></c>';
+        var style = cell.bold ? ' s="1"' : '';
+        return '<c r="' + ref + '" t="inlineStr"' + style + '><is><t>' + escapeXml(cell.v) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + (ri + 1) + '">' + cells + '</row>';
+    }).join('');
+
+    var enc = new TextEncoder();
+    var files = [
+      { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>') },
+      { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
+      { name: 'xl/workbook.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Spending" sheetId="1" r:id="rId1"/></sheets></workbook>') },
+      { name: 'xl/_rels/workbook.xml.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') },
+      { name: 'xl/worksheets/sheet1.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + sheetRows + '</sheetData></worksheet>') },
+      { name: 'xl/styles.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>') }
+    ];
+    return createZip(files);
+  }
+
+  // ----- Mode toggle -----
+  function fillCategories() {
+    var list = mode === 'spend' ? SPEND_CATEGORIES : ADD_CATEGORIES;
+    categorySelect.innerHTML = '';
+    list.forEach(function (cat) {
+      var opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      categorySelect.appendChild(opt);
+    });
+  }
+
+  function setMode(newMode) {
+    mode = newMode;
+    fillCategories();
+    if (mode === 'spend') {
+      spendBtn.className = 'active-spend';
+      addBtn.className = '';
+      submitBtn.textContent = 'Add spending';
+      submitBtn.classList.remove('add-mode');
+      formHint.textContent = 'Spending will be subtracted from your balance.';
+    } else {
+      addBtn.className = 'active-add';
+      spendBtn.className = '';
+      submitBtn.textContent = 'Add money';
+      submitBtn.classList.add('add-mode');
+      formHint.textContent = 'Money added will increase your balance. Use this for your weekly transfer.';
+    }
+  }
+
+  // ----- Events -----
+  spendBtn.addEventListener('click', function () { setMode('spend'); });
+  addBtn.addEventListener('click', function () { setMode('add'); });
+
+  saveStartingBtn.addEventListener('click', function () {
+    var value = Number(startingBalanceInput.value);
+    if (!startingBalanceInput.value || isNaN(value) || value < 0) {
+      alert('Please enter a starting balance of 0 or more.');
+      return;
+    }
+    state.startingBalance = Math.floor(value);
+    save();
+    setupCard.style.display = 'none';
+    app.style.display = 'block';
+    renderAll();
+  });
+
+  editBalanceBtn.addEventListener('click', function () {
+    editBalanceInput.value = state.startingBalance || 0;
+    editBalanceBox.style.display = editBalanceBox.style.display === 'block' ? 'none' : 'block';
+    if (editBalanceBox.style.display === 'block') editBalanceInput.focus();
+  });
+
+  saveEditBalanceBtn.addEventListener('click', function () {
+    var value = Number(editBalanceInput.value);
+    if (editBalanceInput.value === '' || isNaN(value) || value < 0) {
+      alert('Please enter a starting balance of 0 or more.');
+      return;
+    }
+    state.startingBalance = Math.floor(value);
+    save();
+    editBalanceBox.style.display = 'none';
+    renderAll();
+  });
+
+  entryForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var amount = Number(amountInput.value);
+    if (!amountInput.value || isNaN(amount) || amount <= 0) {
+      alert('Please enter an amount more than 0.');
+      return;
+    }
+    // Date is automatic: if it is ever empty, use today (real time),
+    // so forgetting to change it can never leave a wrong/blank date.
+    var entryDate = dateInput.value || todayString();
+    state.transactions.push({
+      id: Date.now() + '-' + Math.floor(Math.random() * 100000),
+      type: mode,
+      amount: Math.floor(amount),
+      category: categorySelect.value,
+      note: noteInput.value.trim(),
+      date: entryDate,
+      createdAt: Date.now()
+    });
+    save();
+    amountInput.value = '';
+    noteInput.value = '';
+    dateTouched = false;
+    dateInput.value = todayString();
+    updateDateHint();
+    renderAll();
+  });
+
+  prevWeekBtn.addEventListener('click', function () { weekOffset -= 1; renderWeekly(); });
+  nextWeekBtn.addEventListener('click', function () { weekOffset += 1; renderWeekly(); });
+
+  // ----- Date: automatic, from real time -----
+  function updateDateHint() {
+    if (!dateHint) return;
+    var today = displayDate(todayString());
+    dateHint.textContent = dateTouched
+      ? 'You changed this date — it will stay as you set it for this entry. After saving, it goes back to today (' + today + ').'
+      : 'Filled in automatically with today, ' + today + ' — change it only if this was on another day.';
+  }
+
+  dateInput.addEventListener('change', function () { dateTouched = true; updateDateHint(); });
+  dateInput.addEventListener('input', function () { dateTouched = true; updateDateHint(); });
+
+  // If the app was left open overnight, or you come back to it later,
+  // refresh the date to today — unless you deliberately changed it.
+  function refreshDateToToday() {
+    if (!dateTouched) {
+      dateInput.value = todayString();
+      updateDateHint();
+    }
+  }
+  window.addEventListener('focus', refreshDateToToday);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refreshDateToToday();
+  });
+
+  // ----- Export -----
+  exportXlsxBtn.addEventListener('click', function () {
+    var filename = 'spending-tracker-' + todayString() + '.xlsx';
+    downloadBlob(buildXlsxBlob(), filename);
+  });
+
+  exportTxtBtn.addEventListener('click', function () {
+    var filename = 'spending-tracker-' + todayString() + '.txt';
+    downloadBlob(new Blob([exportTxt()], { type: 'text/plain;charset=utf-8' }), filename);
+  });
+
+  // ----- Start -----
+  dateInput.value = todayString();
+  updateDateHint();
+  setMode('spend');
+
+  if (state.startingBalance === null) {
+    setupCard.style.display = 'block';
+    app.style.display = 'none';
+  } else {
+    setupCard.style.display = 'none';
+    app.style.display = 'block';
+    renderAll();
+  }
+})();
+</script>
+</body>
+</html>
